@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>VUMegle</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap"></noscript>
 <style>
 :root{color-scheme:dark;--bg:#0b0d12;--card:#151922;--line:#262c39;--fg:#e8eaf0;--mut:#8b93a5;--ac:#6ea8ff}
 *{box-sizing:border-box}html,body{height:100%;margin:0}
@@ -200,6 +200,20 @@ input[type=color]{width:34px;height:26px;padding:0;border:0;background:none;curs
 #typing i:nth-child(2){animation-delay:.15s}#typing i:nth-child(3){animation-delay:.3s}
 @keyframes tdot{0%,60%,100%{transform:translateY(0);opacity:.45}30%{transform:translateY(-4px);opacity:1}}
 @media(prefers-reduced-motion:reduce){#typing i{animation:none}}
+/* pictures in chat: upload button, bubbles (blurred until clicked), enlarged view, drop target, moderation note */
+#chat #msg{padding-left:48px}
+#attach{position:absolute;left:14px;top:50%;transform:translateY(-50%);background:none;border:0;padding:8px;color:var(--mut);line-height:0}#attach svg{width:22px;height:22px}#attach:hover:not(:disabled){color:var(--ac)}
+.m.img{width:72%;padding:4px;line-height:0;white-space:normal}
+.m.img .ib{position:relative;display:block;min-height:60px;overflow:hidden;cursor:pointer;border-radius:calc(var(--bub,18px)*.7)}
+.m.img img{display:block;width:100%;height:auto;max-height:260px;object-fit:contain}
+.m.them.img:not(.shown) img{filter:blur(24px)}
+.ilab{position:absolute;inset:0;display:grid;place-items:center;padding:8px;font-size:13px;font-weight:600;line-height:1.3;text-align:center;color:#fff;text-shadow:0 1px 4px #000}
+.m.img.shown .ilab{display:none}
+#imgnote{flex:none;padding:4px 12px 0;font-size:12px;color:var(--mut)}
+#lightbox{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.92);display:grid;place-items:center;padding:12px;cursor:zoom-out}
+#lightbox img{max-width:96vw;max-height:94vh;object-fit:contain}
+#dropzone{position:fixed;inset:10px;z-index:35;display:grid;place-items:center;border:3px dashed var(--ac);border-radius:16px;background:rgba(11,13,18,.72);font-size:22px;font-weight:600;pointer-events:none}
+#modtag{position:absolute;left:50%;top:8px;transform:translateX(-50%);z-index:4;padding:3px 10px;border-radius:12px;background:rgba(0,0,0,.65);color:#ffb3b3;font-size:12px;font-weight:600;white-space:nowrap}
 </style></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
 <!-- Icon credits: Microphone slash (Phosphor Icons, MIT, svgrepo.com/svg/362870); Microphone (CFPB design system, public domain, svgrepo.com/svg/438679); Camera and Camera slash (Dazzle UI, CC Attribution, svgrepo.com/svg/533059 and /533064, https://dazzleui.gumroad.com/l/dazzleiconsfree) -->
@@ -210,7 +224,7 @@ input[type=color]{width:34px;height:26px;padding:0;border:0;background:none;curs
 </svg>
 <div id="gate"><div class="box">
  <h1><i class="logo"></i>Welcome to VUMegle</h1>
- <p class="sub">Meet random people over live video, audio and text. Press Start, say hi, and press Next whenever you want someone new. You may see or hear things that are inappropriate or upsetting.</p>
+ <p class="sub">Meet random people over live video, audio and text. Press Start, say hi, and press Stop (or Esc twice) to end a chat. Then press Start again for someone new. You may see or hear things that are inappropriate or upsetting.</p>
  <div id="gprof"><img id="gAv" alt="" hidden><div class="gt"><b id="gName">Welcome!</b><span id="gSub"></span></div><button id="gEdit" type="button">Edit profile</button></div>
  <h3>The rules</h3>
  <ul class="rules">
@@ -221,9 +235,10 @@ input[type=color]{width:34px;height:26px;padding:0;border:0;background:none;curs
  </ul>
  <h3>Good to know</h3>
  <ul class="know">
-  <li>Video, audio and chat go straight between you and the other person and aren't saved. On a direct call they can see your IP address, as with any peer-to-peer call.</li>
+  <li>Video, audio and text chat go straight between you and the other person and aren't saved. On a direct call they can see your IP address, as with any peer-to-peer call.</li>
+  <li>Pictures you send in chat also go straight to the other person and disappear when the chat ends. The site owner can switch on moderation saving of pictures sent in chat, and of occasional small snapshots of the video you see; while either is on, a note is shown.</li>
   <li>Your browser will ask for camera and mic access. You can still text chat if you say no.</li>
-  <li>Someone breaking the rules? Press <b>Report</b>, then Next.</li>
+  <li>Someone breaking the rules? Press <b>Report</b>. You'll be moved on to someone new.</li>
   <li>Keyboard: press <b>Esc</b> to start, and press it twice to stop.</li>
  </ul>
  <label><input type="checkbox" id="ok18"> I'm 18 or older and I agree to the rules</label>
@@ -247,6 +262,8 @@ input[type=color]{width:34px;height:26px;padding:0;border:0;background:none;curs
 </div></div>
 <div id="devmenu" hidden></div>
 <div id="onlist" hidden></div>
+<div id="lightbox" hidden><img id="lbimg" alt="Picture"></div>
+<div id="dropzone" hidden>Drop a picture to send it</div>
 <div id="setpanel" hidden>
  <div class="sh drag" id="setHead"><span>Settings</span><button id="setclose" class="mini" type="button" title="Close"><svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
  <div class="setbody">
@@ -286,6 +303,7 @@ input[type=color]{width:34px;height:26px;padding:0;border:0;background:none;curs
    <div class="ov" id="rOv"><img id="rAv" alt="" hidden><span id="rTx">Press Start to meet someone</span><div id="stats" title="Visitors who opened the site. A browser is counted once per 30 minutes; all-time counts each browser once."><div><b id="ssr">–</b><span>searching now</span></div><div><b id="sic">–</b><span title="People currently in a call. One call counts as 2.">in calls</span></div><div><b id="s1">–</b><span>last hour</span></div><div><b id="s6">–</b><span>last 6 hours</span></div><div><b id="s24">–</b><span>last 24 hours</span></div><div><b id="sall">–</b><span>all time</span></div></div></div>
    <button id="rep" disabled title="Report this person"><svg viewBox="0 0 24 24"><path d="M5 21V4M5 4h12l-2 4 2 4H5"/></svg></button>
    <div id="rname" class="tag"></div>
+   <div id="modtag" hidden title="The site owner has switched on moderation: a small snapshot of the video you see is saved every so often.">● Moderation snapshots on</div>
    <button id="showself" class="mini" type="button" hidden title="Show my camera again"><svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>Show my camera</button>
   </div>
   
@@ -296,8 +314,9 @@ input[type=color]{width:34px;height:26px;padding:0;border:0;background:none;curs
    <div class="sh drag" id="chatHead"><span>Chat</span><button id="chatclose" class="mini" type="button" title="Close chat"><svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
    <div id="peerinfo" hidden><img id="peerAv" alt="" hidden><div><b id="peerName"></b><div id="peerMeta"></div><div id="peerBio"></div></div></div>
    <div id="log"></div>
+   <div id="imgnote" hidden>Pictures sent in this chat are saved for moderation.</div>
    <div id="typing" aria-hidden="true"><span><i></i><i></i><i></i></span></div>
-   <form id="chat"><input type="text" id="msg" maxlength="500" placeholder="Type a message…" autocomplete="off" disabled><button id="send" disabled aria-label="Send"><svg viewBox="0 0 24 24"><path d="M3 11.5L21 3l-8 18-2.5-7.5z"/></svg></button></form>
+   <form id="chat"><button id="attach" type="button" disabled title="Send a picture (you can also paste one, or drop one anywhere on the page)" aria-label="Send a picture"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/></svg></button><input type="file" id="imgFile" accept="image/*" hidden><input type="text" id="msg" maxlength="500" placeholder="Type a message…" autocomplete="off" disabled><button id="send" disabled aria-label="Send"><svg viewBox="0 0 24 24"><path d="M3 11.5L21 3l-8 18-2.5-7.5z"/></svg></button></form>
   </div>
   <button id="chatbtn" type="button" title="Chat"><svg viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>Chat<span id="badge" hidden>0</span></button>
   <div class="bar">
@@ -400,9 +419,13 @@ let searchGen = 0, claiming = false, qUnsubs = [], hb = null, callOn = false;
 
 /* ---------------- UI helpers ---------------- */
 const say = t => { $("#status").textContent = t; };
+// Autoscroll: only follow new messages when you are already at (or near) the bottom, so scrolling up to reread isn't interrupted.
+function nearBottom(l) { return l.scrollHeight - l.scrollTop - l.clientHeight < 60; }
+// Keep the log small: a stranger spamming messages can't make the page grow without limit.
+function capLog(l) { while (l.children.length > 200) l.removeChild(l.firstChild); }
 function addMsg(who, text) {
   const d = document.createElement("div"); d.className = "m " + who; d.textContent = text;
-  const l = $("#log"); l.appendChild(d); l.scrollTop = l.scrollHeight;
+  const l = $("#log"), stick = who === "me" || nearBottom(l); l.appendChild(d); capLog(l); if (stick) l.scrollTop = l.scrollHeight;
   if (who === "them") hideTyping();   // their message has arrived, so they are no longer typing
   if (who === "them" && $("#chatbox").hidden) { unread++; updateBadge(); }
 }
@@ -448,7 +471,7 @@ function setMode(m) {
   disarm();
   if ((m === "connected") !== callOn) { callOn = m === "connected"; if (uid && SHOW_STATS) ping(); }
   $("#rep").disabled = !(m === "connected" || (m === "ended" && lastPeer));
-  $("#msg").disabled = $("#send").disabled = m !== "connected"; if (m !== "connected") hideTyping(); $("#share").disabled = m !== "connected"; if (m !== "connected" && local.s) stopShare();
+  $("#msg").disabled = $("#send").disabled = m !== "connected"; if (m !== "connected") hideTyping(); $("#attach").disabled = m !== "connected"; $("#share").disabled = m !== "connected"; if (m !== "connected" && local.s) stopShare();
   refreshRemote(); renderPeer();
 }
 function refreshLocal() {
@@ -729,11 +752,13 @@ function wireDC(s, dc) {
   dc.onmessage = e => {
     if (S !== s) return;
     s.lastPing = Date.now();
+    if (typeof e.data !== "string" || e.data.length > 20000) return;   // nothing real is bigger than one picture chunk
     let m; try { m = JSON.parse(e.data); } catch { return; }
-    if (m.t === "msg" && typeof m.text === "string") addMsg("them", m.text.slice(0, 500));
+    if (m.t === "msg" && typeof m.text === "string") { if (okRate(s, "msg", 10, 1000)) addMsg("them", m.text.slice(0, 500)); }
     else if (m.t === "state") { s.remoteState = { cam: !!m.cam, mic: !!m.mic }; refreshRemote(); }
     else if (m.t === "profile") setPeerProfile(s, m.p);
     else if (m.t === "typing") peerTyping(s, m.on === true);
+    else if (m.t === "img") gotImg(s, m);
     else if (m.t === "bye") peerGone(s, "Stranger left the chat");
   };
   dc.onclose = () => { if (S === s) peerGone(s, "Stranger disconnected"); };
@@ -823,11 +848,13 @@ function startRelay(s) {
     }
     else if (m.t === "a") relayPlay(s, m.d);
     else if (m.t === "j") {
+      if (typeof m.d !== "string" || m.d.length > 20000) return;
       let o; try { o = JSON.parse(m.d); } catch { return; }
-      if (o.t === "msg" && typeof o.text === "string") addMsg("them", o.text.slice(0, 500));
+      if (o.t === "msg" && typeof o.text === "string") { if (okRate(s, "msg", 10, 1000)) addMsg("them", o.text.slice(0, 500)); }
       else if (o.t === "state") { s.remoteState = { cam: !!o.cam, mic: !!o.mic }; refreshRemote(); }
       else if (o.t === "profile") setPeerProfile(s, o.p);
       else if (o.t === "typing") peerTyping(s, o.on === true);
+      else if (o.t === "img") gotImg(s, o);
       else if (o.t === "bye") gone(s, "Stranger left the chat");
     }
   });
@@ -905,7 +932,7 @@ function relayStop(s) {
 // PRESENCE_WINDOW: how recently someone must have checked in to count as online (a closed tab drops out after this).
 // ONLINE_EVERY: how often the online number refreshes (one cheap count). The other numbers refresh every STATS_EVERY.
 const SHOW_STATS = true, PRESENCE_EVERY = 4 * 60000, PRESENCE_WINDOW = 6 * 60000, STATS_EVERY = 5 * 60000, ONLINE_EVERY = 2 * 60000, BUCKET = 600000;
-let online = null, searching = null, incall = null, stat = null, presenceOn = false, lastPing = 0, lastPoll = 0, lastFull = 0;
+let online = null, searching = null, incall = null, stat = null, presenceOn = false, lastPing = 0, lastPoll = 0, lastFull = 0, presenceGone = false;
 function onlineLine() { return online > 1 ? "\n" + online + " online now" : ""; }
 const nf = n => n == null ? "–" : n.toLocaleString();
 const sumSince = (h, ms) => { let n = 0; for (const k in h) if ((+k + 1) * BUCKET > Date.now() - ms) n += h[k]; return n; };
@@ -925,7 +952,7 @@ async function pollStats() {
   if (full) try { stat = (await getDoc(doc(db, "stats", "main"))).data() || stat; } catch {}
   showStats();
 }
-const ping = () => { lastPing = Date.now(); return setDoc(doc(db, "presence", uid), { ts: serverTimestamp(), exp: hoursFromNow(1), name: shownName(), ...(mode === "connected" ? { callTs: serverTimestamp() } : {}) }).catch(() => {}); };
+const ping = () => { lastPing = Date.now(); presenceGone = false; return setDoc(doc(db, "presence", uid), { ts: serverTimestamp(), exp: hoursFromNow(1), name: shownName(), ...(mode === "connected" ? { callTs: serverTimestamp() } : {}) }).catch(() => {}); };
 // Counts this visit: all-time once per browser, and the hourly buckets once per 30 minutes.
 async function countMe() {
   const now = Date.now(), b = Math.floor(now / BUCKET), isNew = readLS("omg_seen") !== uid, fresh = now - (+readLS("omg_lastvisit") || 0) > 30 * 60000;
@@ -943,7 +970,8 @@ function startPresence() {
   countMe().catch(() => {}).then(() => { ping(); pollStats(); });
   setInterval(() => { if (!document.hidden || mode === "connected") ping(); }, PRESENCE_EVERY);
   setInterval(pollStats, ONLINE_EVERY);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) { if (Date.now() - lastPing > 60000) ping(); pollStats(); } });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { if (presenceGone || Date.now() - lastPing > 60000) ping(); pollStats(); } });
+  addEventListener("pageshow", e => { if (e.persisted || presenceGone) ping(); });   // coming back to the page (phones): put yourself back in the online list at once
 }
 
 /* ---------------- profile, speaking indicator, Esc key ---------------- */
@@ -1053,7 +1081,9 @@ function disarm() { armed = 0; clearTimeout(armTimer); renderGo(); }
 addEventListener("keydown", e => {
   if (e.key !== "Escape" || e.repeat) return;
   if (menuKind) { closeMenu(); return; }
+  if (!$("#lightbox").hidden) { closeLb(); return; }
   if (!$("#onlist").hidden) { closeOnline(); return; }
+  if (!$("#setpanel").hidden) { openSettings(false); return; }
   if (!$("#prof").hidden) { $("#prof").hidden = true; return; }
   if (!$("#gate").hidden) return;
   if (!$("#prof").hidden) { $("#prof").hidden = true; return; }
@@ -1169,6 +1199,146 @@ $("#msg").addEventListener("input", () => {
   if (now - typingSent > 2500) { typingSent = now; peerSend({ t: "typing", on: true }); }
   clearTimeout(typingIdle); typingIdle = setTimeout(typingOff, 3000);
 });
+/* ---------------- pictures in chat ---------------- */
+// Send a picture by pasting it, dropping it anywhere on the page, or with the picture button. It is shrunk to a small JPEG
+// (which also strips camera data and any animation), cut into 15,000-character pieces and sent over the same connection as
+// the chat (the data channel, or the relay). Nothing is stored anywhere unless moderation saving is on (Firestore doc
+// config/moderation, field saveImages = 1). A picture from the other person stays blurred until you click it.
+let saveImgs = false, snapOn = false, snapEvery = 120, lastImg = 0, modWatching = false;
+const IMG_CHUNK = 15000, IMG_CAP = 140000, IMG_CAP_RELAY = 45000;
+const rid = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), x => x.toString(16).padStart(2, "0")).join("");
+const JPEG_URL = /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/;
+function okRate(s, key, max, ms) {   // true while fewer than `max` of this kind arrived in the last `ms`
+  const r = s.rate || (s.rate = {}), now = Date.now(), a = r[key] = (r[key] || []).filter(t => now - t < ms);
+  if (a.length >= max) return false; a.push(now); return true;
+}
+const renderImgNote = () => { $("#imgnote").hidden = !saveImgs; $("#modtag").hidden = !snapOn; };
+function watchModeration() {
+  if (modWatching || !uid) return; modWatching = true;
+  onSnapshot(doc(db, "config", "moderation"), snap => {
+      const d = snap.exists() ? snap.data() : {};
+      saveImgs = Number(d.saveImages) === 1; snapOn = Number(d.snapCams) === 1; snapEvery = Math.min(600, Math.max(30, Number(d.snapEverySec) || 120)); renderImgNote();
+    },
+    () => { saveImgs = snapOn = false; renderImgNote(); });
+}
+async function modSave(url, sent) {   // copy a picture into the root collection modImages while saving is on
+  const s = S; if (!saveImgs || !uid || !s) return;
+  try {
+    const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(url));
+    const id = "i" + Array.from(new Uint8Array(h).slice(0, 16), x => x.toString(16).padStart(2, "0")).join(""), peer = s.peer || "";
+    await setDoc(doc(db, "modImages", id), { by: uid, from: sent ? uid : peer, to: sent ? peer : uid, room: s.room || "", img: url, ts: serverTimestamp(), exp: hoursFromNow(24 * 30) });
+  } catch {}   // refused when saving is off, or when the other person's copy of the same picture was saved first
+}
+// Moderation snapshots (config/moderation: snapCams = 1). While you are in a call, every snapEverySec seconds (30 to 600, set in
+// admin.html) your page saves ONE small picture of what you can see of the other person's video to the root collection modSnaps.
+// A "Moderation snapshots on" tag shows on the video the whole time it is switched on. Nothing is saved when snapCams is 0.
+function grabFrame(v) {
+  const c = document.createElement("canvas");
+  for (const w of [320, 240, 160]) {
+    c.width = w; c.height = Math.max(1, Math.round(w * v.videoHeight / v.videoWidth));
+    c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
+    const u = c.toDataURL("image/jpeg", 0.5); if (u.length <= 90000) return u;
+  }
+  return "";
+}
+function snapTick() {
+  const s = S; if (!snapOn || !uid || !s || mode !== "connected" || document.hidden) return;
+  const now = Date.now(); if (!s.snapAt) s.snapAt = now;
+  if (now - s.snapAt < snapEvery * 1000) return;
+  s.snapAt = now;
+  let url = "";
+  try {
+    if (s.relay) { const i = $("#rimg"); if (!i.hidden && i.src.length <= 90000 && JPEG_URL.test(i.src)) url = i.src; }
+    else { const v = $("#remote"); if (s.remoteState.cam && v.videoWidth > 0 && v.readyState >= 2) url = grabFrame(v); }
+  } catch {}
+  if (!url) return;
+  addDoc(collection(db, "modSnaps"), { by: uid, about: s.peer || "", room: s.room || "", img: url, ts: serverTimestamp(), exp: hoursFromNow(24 * 14) }).catch(() => {});
+}
+setInterval(snapTick, 5000);
+function openLb(url) { $("#lbimg").src = url; $("#lightbox").hidden = false; }
+function closeLb() { $("#lightbox").hidden = true; $("#lbimg").removeAttribute("src"); }
+$("#lightbox").onclick = closeLb;
+function addImg(who, url) {
+  const l = $("#log"), stick = who === "me" || nearBottom(l);
+  const d = document.createElement("div"); d.className = "m img " + who + (who === "me" ? " shown" : "");
+  const b = document.createElement("div"); b.className = "ib";
+  const im = document.createElement("img"); im.alt = "Picture"; im.src = url; b.appendChild(im);
+  if (who === "them") { const t = document.createElement("div"); t.className = "ilab"; t.textContent = "Click to view"; b.appendChild(t); b.title = "Pictures from other people stay blurred until you click them"; }
+  b.onclick = () => { if (!d.classList.contains("shown")) d.classList.add("shown"); else openLb(url); };
+  d.appendChild(b); l.appendChild(d); capLog(l);
+  if (stick) { l.scrollTop = l.scrollHeight; im.onload = () => { l.scrollTop = l.scrollHeight; }; }   // the picture's height is only known once it has loaded
+  if (who === "them") { hideTyping(); if ($("#chatbox").hidden) { unread++; updateBadge(); } }
+}
+// Receiving: pieces are put back together, then checked (JPEG data URL only, size limit, at most 2 pictures per 4 s).
+function gotImg(s, m) {
+  if (typeof m.id !== "string" || !/^[0-9a-f]{16}$/.test(m.id)) return;
+  const n = m.n, i = m.i;
+  if (!Number.isInteger(n) || n < 1 || n > 12 || !Number.isInteger(i) || i < 0 || i >= n || typeof m.d !== "string" || m.d.length > 16000) return;
+  const P = s.imgs || (s.imgs = {}), now = Date.now();
+  for (const k in P) if (now - P[k].t > 15000) delete P[k];   // drop pictures that never finished arriving
+  let a = P[m.id];
+  if (!a) { if (Object.keys(P).length >= 3) return; a = P[m.id] = { n, parts: [], got: 0, t: now }; }
+  if (a.n !== n || a.parts[i] !== undefined) return;
+  a.parts[i] = m.d; a.got++;
+  if (a.got < n) return;
+  delete P[m.id];
+  const url = a.parts.join("");
+  if (url.length > 190000 || !JPEG_URL.test(url) || !okRate(s, "img", 2, 4000)) return;
+  addImg("them", url); modSave(url, false);
+}
+function decodeImg(file) {
+  if (window.createImageBitmap) return createImageBitmap(file);
+  return new Promise((ok, no) => { const u = URL.createObjectURL(file), i = new Image(); i.onload = () => { URL.revokeObjectURL(u); ok(i); }; i.onerror = () => { URL.revokeObjectURL(u); no(new Error("bad picture")); }; i.src = u; });
+}
+async function shrinkImage(file, cap, maxSide) {   // a JPEG data URL no longer than `cap` characters, longest side at most `maxSide`
+  const bmp = await decodeImg(file);
+  try {
+    let scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
+    for (let round = 0; round < 6; round++) {
+      const w = Math.max(1, Math.round(bmp.width * scale)), h = Math.max(1, Math.round(bmp.height * scale));
+      const c = document.createElement("canvas"); c.width = w; c.height = h;
+      const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, w, h); x.drawImage(bmp, 0, 0, w, h);
+      for (const q of [0.82, 0.66, 0.5]) { const u = c.toDataURL("image/jpeg", q); if (u.length <= cap && JPEG_URL.test(u)) return u; }
+      scale *= 0.75;
+    }
+  } finally { if (bmp.close) bmp.close(); }
+  throw new Error("too big");
+}
+async function sendImage(file) {
+  if (!file || !/^image\//.test(file.type)) { say("That isn't a picture."); return; }
+  const s = S;
+  if (!s || mode !== "connected") { say("Connect to someone first, then you can send pictures."); return; }
+  if (file.size > 20e6) { say("That picture is too big (20 MB at most)."); return; }
+  if (Date.now() - lastImg < 3000) { say("Wait a moment before sending another picture."); return; }
+  lastImg = Date.now();
+  let url;
+  try { url = await shrinkImage(file, s.relay ? IMG_CAP_RELAY : IMG_CAP, s.relay ? 480 : 800); } catch { say("Couldn't use that picture."); return; }
+  if (S !== s || mode !== "connected") return;
+  const id = rid(), n = Math.ceil(url.length / IMG_CHUNK);
+  for (let i = 0; i < n; i++) peerSend({ t: "img", id, i, n, d: url.slice(i * IMG_CHUNK, (i + 1) * IMG_CHUNK) });
+  if ($("#chatbox").hidden) setChat(true);
+  addImg("me", url); modSave(url, true);
+}
+$("#attach").onclick = () => $("#imgFile").click();
+$("#imgFile").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) sendImage(f); };
+const modalOpen = () => !$("#prof").hidden || !$("#gate").hidden;
+addEventListener("paste", e => {   // paste a picture anywhere (text pastes into the message box as usual)
+  if (modalOpen()) return;
+  const f = Array.from((e.clipboardData && e.clipboardData.files) || []).find(x => /^image\//.test(x.type));
+  if (f) { e.preventDefault(); sendImage(f); }
+});
+const hasFiles = e => !!e.dataTransfer && Array.from(e.dataTransfer.types || []).includes("Files");
+let dragDepth = 0;
+addEventListener("dragenter", e => { if (!hasFiles(e)) return; e.preventDefault(); dragDepth++; if (!modalOpen()) $("#dropzone").hidden = false; });
+addEventListener("dragover", e => { if (hasFiles(e)) e.preventDefault(); });
+addEventListener("dragleave", e => { if (!hasFiles(e)) return; if (--dragDepth <= 0) { dragDepth = 0; $("#dropzone").hidden = true; } });
+addEventListener("drop", e => {   // drop a picture anywhere on the page
+  if (!hasFiles(e)) return;
+  e.preventDefault(); dragDepth = 0; $("#dropzone").hidden = true;
+  if (modalOpen()) return;
+  const f = Array.from(e.dataTransfer.files).find(x => /^image\//.test(x.type));
+  if (f) sendImage(f); else say("That isn't a picture.");
+});
 $("#rep").onclick = async () => {
   const peer = S ? S.peer : lastPeer; if (!peer) return;
   const reason = prompt("What happened? (optional, short)"); if (reason === null) return;
@@ -1224,7 +1394,7 @@ new ResizeObserver(placePip).observe(stage);
 applyPip();
 addEventListener("pagehide", () => {
   try { if (S && S.relay) rsend("j", JSON.stringify({ t: "bye" })); else if (S && S.dc && S.dc.readyState === "open") S.dc.send(JSON.stringify({ t: "bye" })); } catch {}
-  if (uid) { dropQueue(); if (SHOW_STATS) deleteDoc(doc(db, "presence", uid)).catch(() => {}); if (S && !S.connected) cleanupRoom(S.room); }
+  if (uid) { dropQueue(); if (SHOW_STATS) { deleteDoc(doc(db, "presence", uid)).catch(() => {}); presenceGone = true; } if (S && !S.connected) cleanupRoom(S.room); }
 });
 
 /* ---------------- start ---------------- */
@@ -1417,7 +1587,7 @@ onAuthStateChanged(auth, u => {
   if (!u) return;
   uid = u.uid; setMode(mode); say("Ready");
   const old = readLS("omg_room"); if (old) cleanupRoom(old);   // tidy up if a tab closed mid-call
-  dropQueue(); startPresence();
+  dropQueue(); startPresence(); watchModeration();
 });
 signInAnonymously(auth).catch(e => say("Couldn't sign in: " + e.message + " (turn on Anonymous sign-in in Firebase)"));
 </script></body></html>
