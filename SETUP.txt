@@ -1,0 +1,111 @@
+OMEGLE-STYLE CHAT (VUMegle) - SETUP
+
+FILES
+  index.html           the whole site (one file)
+  firestore.rules      security rules for Firestore (matchmaking + call setup + reports)
+  database.rules.json  security rules for Realtime Database (OPTIONAL fallback relay)
+  CLAUDE.md            project notes, for continuing in another chat or tool
+
+STEPS
+  1. Firebase console > project "vumegle" (config is already in index.html).
+       Build > Authentication > Get started > Sign-in method: turn on "Anonymous".
+       Authentication > Settings > Authorized domains: add the domain you host on. For GitHub
+       Pages that is  mini-manz.github.io  (localhost is already allowed).
+       Build > Firestore Database: create it (any location, production mode) if it doesn't exist.
+
+  2. Firestore > Rules tab: paste firestore.rules and Publish.
+     (The project is new, so there is no old site to break.)
+
+  3. Put index.html online over https. Repo: https://github.com/mini-manz/VUMegle
+     Commit index.html to the repo root, then Settings > Pages > deploy from the main branch.
+     The site address will be shown there (normally https://mini-manz.github.io/VUMegle/).
+     To test on your own computer first, run   python -m http.server 8000   inside this folder
+     and open http://localhost:8000  (camera works on localhost).
+     Don't double-click the file; camera and Firebase need http(s).
+
+  4. TEST WITH TWO DIFFERENT BROWSER PROFILES, e.g. a normal window and an Incognito window
+     (or two devices). Two tabs in the same browser share one anonymous account, so they
+     will never match each other.
+
+  5. Optional safety net: Firestore > TTL > create a policy on the field "exp" for the
+     collection groups  queue, rooms and signals. It deletes anything a crashed tab left behind
+     (deletion can lag by up to a day).
+
+OPTIONAL: FIREBASE RELAY FALLBACK (video/audio/chat through Firebase when a direct call fails)
+  The normal path is a direct browser-to-browser call (WebRTC). On networks that block it,
+  the call can fall back to sending small video, audio and chat through Firebase Realtime
+  Database. It's lower quality (about 160 px wide video at ~3 frames a second, 8 kHz audio),
+  but it works on almost any network. The database URL is ALREADY set in index.html
+  (https://vumegle-default-rtdb.firebaseio.com), so it turns on once the rules below are published.
+
+  A. Firebase console > Build > Realtime Database: make sure the database exists (it does if
+     the URL above opens). Locked mode is right; the rules below open only what's needed.
+  B. Realtime Database > Rules tab: paste database.rules.json and Publish.
+     Without this step the relay can't read or write, and blocked networks just fail to connect.
+  C. To keep it off, set   const RELAY_DB_URL = "";   in index.html.
+  D. To TEST the relay without waiting for a network that blocks calls: temporarily set
+       const ICE_SERVERS = [];  and add   iceTransportPolicy: "relay"  to the RTCPeerConnection
+     options. Every direct attempt then fails after ~20 seconds and the relay takes over.
+     Put them back afterwards.
+
+  Relay usage: each person sends roughly 20-30 KB/s and receives the same, so one call uses
+  ~100 MB per person per hour. The free Spark plan allows about 10 GB/month of Realtime
+  Database downloads and 100 people connected to it at once (only people who fall back to the
+  relay connect to it). If a cap is hit, the relay simply stops working until the limit
+  resets. Nothing is ever charged on Spark. Blaze is NOT required for anything in this project.
+
+SPARK (FREE) PLAN LIMITS - everything here works on Spark; these are the caps to know about
+  - Firestore: 50,000 reads, 20,000 writes and 20,000 deletes per day. Matchmaking and call
+    setup use these. My rough estimate (not measured) is that this covers a few hundred matches
+    a day. When a cap is hit, matching fails until it resets (daily). No charges on Spark.
+  - Realtime Database (relay only): 10 GB/month downloads, 100 simultaneous connections.
+  - Online count and visitor stats (Firestore): each online person writes one tiny doc every
+    4 minutes (about 15 writes an hour) and each open page reads about 40 docs an hour while
+    it is idle. With ~20 people online all day that is roughly 7,000 of the 20,000 daily
+    writes, which leaves less room for matching. To cut it, raise PRESENCE_EVERY and
+    PRESENCE_WINDOW at the top of the presence section in index.html, or set SHOW_STATS = false.
+    After updating, republish firestore.rules (it now has presence and stats rules).
+  - Authentication: new anonymous accounts are limited to about 100 per hour per IP address,
+    so a big school or office behind one IP may hit it.
+  - Authorized domains: Firebase only checks them for sign-in methods that redirect (Google
+    sign-in etc.). Anonymous sign-in doesn't use redirects, so it should work from any site
+    domain, and adding your domains to the list is harmless. If you ever see
+    "auth/unauthorized-domain", add that domain in Authentication > Settings.
+
+MULTIPLE SITES USING THE SAME CODE
+  - All copies share the same Firebase project, so people on different sites match each other.
+  - Each site address is its own "origin": remembered settings and the anonymous id are not
+    shared between sites. That's fine.
+  - The visitor's own browser has to be able to load the page. If a network blocks github.io,
+    a redirect or iframe that ends up on github.io is blocked too. For those people, put a copy
+    of index.html on the site they CAN reach (it's one file), instead of linking to GitHub.
+  - If a site embeds the page in an iframe, the iframe needs   allow="camera; microphone"
+    or camera and mic will be blocked.
+  - Those networks also need to allow Google's servers (gstatic.com for the script files,
+    firestore.googleapis.com, firebaseio.com). If they block those, nothing will work.
+
+WHAT IS STORED WHERE
+  - Normal calls: video and mic go directly between the two browsers. Never stored anywhere.
+  - Text chat: sent directly between the two browsers over the same connection. Never stored
+    anywhere. It only exists on screen, so it disappears when a person leaves, hits Next or
+    closes the tab. If the other person leaves first, you can keep reading until you leave.
+  - Firestore only holds: your place in the queue, plus a temporary room with the connection
+    setup messages. Those are deleted as soon as the call is live (or when anyone leaves).
+  - Relay mode (only if enabled and needed): video frames, audio chunks and chat pass through
+    Realtime Database. Each piece is deleted about 4 seconds after it is sent, and a person's
+    whole relay node is deleted when they leave or lose connection. Nothing is kept as a log,
+    but it does briefly pass through Firebase's servers.
+  - Reports (reporter id, reported id, reason) are kept so you can read them in the Firebase
+    console. Since chats aren't saved, a report has no chat or video as evidence.
+  - Saved in each visitor's browser only: cam on/off, mic on/off, camera quality, 18+ tick.
+
+LIMITS
+  - Some networks (mobile data, school/work) block direct connections. Two fixes: the Firebase
+    relay above (free, low quality), and/or a TURN server (full quality, paid or self-hosted).
+    Add a TURN server in ICE_SERVERS at the top of the script.
+  - Each person can see the other's IP address on direct calls (normal for peer-to-peer).
+    In relay mode they can't.
+  - The 18+ tick is a notice, not real age verification.
+  - Anonymous ids reset if someone clears their browser data, so reporting can't truly ban anyone.
+  - Relay rules can't check that someone is really in a room (that data lives in Firestore).
+    Room ids are long random strings, which is the protection.

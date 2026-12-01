@@ -1,0 +1,18 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "relay": {
+      "$room": {
+        "$uid": {
+          ".read": "auth != null",
+          ".write": "auth != null && auth.uid === $uid",
+          ".validate": "newData.hasChildren()",
+          "$msg": {
+            ".validate": "newData.hasChildren(['t', 'd']) && newData.child('t').isString() && newData.child('t').val().matches(/^[vaj]$/) && newData.child('d').isString() && newData.child('d').val().length < 30000"
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,63 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function isAdmin() {
+      return signedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == "vabramciuc118@gmail.com";
+    }
+
+    // People waiting for a match. A waiting person can be claimed (status -> matched) by anyone.
+    match /queue/{uid} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.auth.uid == uid;
+      allow update: if signedIn() && (
+        request.auth.uid == uid
+        || (resource.data.status == "waiting"
+            && request.resource.data.status == "matched"
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "room"])));
+      allow delete: if signedIn() && request.auth.uid == uid;
+    }
+
+    // Short-lived rooms used only to set up the call. Only the two people in a room can touch it.
+    match /rooms/{rid} {
+      allow create: if signedIn()
+        && request.resource.data.users.size() == 2
+        && request.auth.uid in request.resource.data.users;
+      allow read, update, delete: if signedIn() && request.auth.uid in resource.data.users;
+
+      match /signals/{sid} {
+        allow read, create, delete: if signedIn()
+          && request.auth.uid in get(/databases/$(database)/documents/rooms/$(rid)).data.users;
+      }
+    }
+
+    // Who is online: one small doc per person, written only by that person.
+    match /presence/{pid} {
+      allow read: if signedIn();
+      allow create, update, delete: if signedIn() && request.auth.uid == pid;
+    }
+
+    // Visitor counters: one doc ("main") with an all-time total and 10-minute buckets in "h".
+    // The total may only go up by 1 per write. (Anyone can still inflate it by opening the site
+    // from many fresh browsers; that can't be prevented without a server.)
+    match /stats/{sid} {
+      allow read: if signedIn();
+      allow create: if signedIn() && sid == "main"
+        && request.resource.data.keys().hasOnly(["total", "h"])
+        && request.resource.data.get("total", 0) <= 1;
+      allow update: if signedIn() && sid == "main"
+        && request.resource.data.keys().hasOnly(["total", "h"])
+        && request.resource.data.get("total", 0) >= resource.data.get("total", 0)
+        && request.resource.data.get("total", 0) <= resource.data.get("total", 0) + 1;
+    }
+
+    // Reports: anyone signed in can file one, only you can read them.
+    match /reports/{id} {
+      allow create: if signedIn();
+      allow read: if isAdmin();
+    }
+  }
+}
